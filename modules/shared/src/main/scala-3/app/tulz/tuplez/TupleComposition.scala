@@ -39,6 +39,15 @@ object Composition {
 }
 
 // ---- compose givens
+//
+// The composed type of the tuple givens is a type parameter (`O`) that the compiler infers at the use site from
+// the `=:=` evidence, and not `Tuple.Append[T1, T2]` / `Tuple.Concat[T1, T2]` written directly in the result type.
+//
+// With the match type in the result type, `c.Composed` of a summoned `c: Compose[A, B]` is seen by the callers as an
+// unreduced match type (`Tuple.Concat[(Int, String), (Long, Char)]`), and the pattern match checker does not reduce
+// it: Scala 3.8+ reports false "Unreachable case" warnings (and all versions miss the genuine exhaustivity warnings)
+// in code like `stream.combineWith(...).map { case (a, Some(b), c) => ... }`.
+// Inferring `O` yields the reduced type (`(Int, String, Long, Char)`) instead.
 
 trait Compose_Pri0 {
   given `***`[A, B]: Compose.Aux[A, B, Tuple2[A, B]] = new Compose[A, B] {
@@ -53,20 +62,20 @@ trait Compose_Pri0 {
 
 trait Compose_Pri10 extends Compose_Pri0 {
 
-  given `T+Scalar`[T1 <: Tuple, T2]: Compose.Aux[T1, T2, Tuple.Append[T1, T2]] = new Compose[T1, T2] {
+  given `T+Scalar`[T1 <: Tuple, T2, O <: Tuple](using ev: Tuple.Append[T1, T2] =:= O): Compose.Aux[T1, T2, O] = new Compose[T1, T2] {
 
-    override type Composed = Tuple.Append[T1, T2]
+    override type Composed = O
 
-    def compose(l: T1, r: T2): Tuple.Append[T1, T2] =
-      l :* r
+    def compose(l: T1, r: T2): O =
+      ev(l :* r)
 
   }
 
-  given `Scalar+T`[T1, T2 <: Tuple]: Compose.Aux[T1, T2, Tuple.Concat[Tuple1[T1], T2]] = new Compose[T1, T2] {
+  given `Scalar+T`[T1, T2 <: Tuple]: Compose.Aux[T1, T2, T1 *: T2] = new Compose[T1, T2] {
 
-    override type Composed = Tuple.Concat[Tuple1[T1], T2]
+    override type Composed = T1 *: T2
 
-    def compose(l: T1, r: T2): Tuple.Concat[Tuple1[T1], T2] =
+    def compose(l: T1, r: T2): T1 *: T2 =
       l *: r
 
   }
@@ -104,12 +113,12 @@ object Compose extends Compose_Pri10 {
 
   }
 
-  given `T+T`[T1 <: Tuple, T2 <: Tuple]: Compose.Aux[T1, T2, Tuple.Concat[T1, T2]] = new Compose[T1, T2] {
+  given `T+T`[T1 <: Tuple, T2 <: Tuple, O <: Tuple](using ev: Tuple.Concat[T1, T2] =:= O): Compose.Aux[T1, T2, O] = new Compose[T1, T2] {
 
-    override type Composed = Tuple.Concat[T1, T2]
+    override type Composed = O
 
-    def compose(l: T1, r: T2): Tuple.Concat[T1, T2] =
-      l ++ r
+    def compose(l: T1, r: T2): O =
+      ev(l ++ r)
 
   }
 
@@ -143,11 +152,11 @@ trait Decompose_Pri10 extends Decompose_Pri0 {
 
   }
 
-  given `Scalar+T`[T1, T2 <: Tuple](using NotGiven[T1 <:< Tuple]): Decompose.Aux[T1, T2, Tuple.Concat[Tuple1[T1], T2]] = new Decompose[T1, T2] {
+  given `Scalar+T`[T1, T2 <: Tuple](using NotGiven[T1 <:< Tuple]): Decompose.Aux[T1, T2, T1 *: T2] = new Decompose[T1, T2] {
 
-    override type Composed = Tuple.Concat[Tuple1[T1], T2]
+    override type Composed = T1 *: T2
 
-    def decompose(c: Tuple.Concat[Tuple1[T1], T2]): (T1, T2) = {
+    def decompose(c: T1 *: T2): (T1, T2) = {
       val left = c.head
       val right = c.tail
       (left, right)
