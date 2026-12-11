@@ -24,6 +24,7 @@ env:
 jobs:
   build:
     name: Build and Test
+    needs: [check-release-secrets]
     strategy:
       matrix:
         os: [ubuntu-latest]
@@ -122,3 +123,18 @@ jobs:
           rm targets.tar
 
       - run: sbt ci-release
+
+  check-release-secrets:
+    name: Check Release Secrets
+    strategy:
+      matrix:
+        os: [ubuntu-latest]
+        scala: [3.3.9]
+        java: [zulu@8]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout current branch (fast)
+        uses: actions/checkout@v7
+
+      - name: Check the Sonatype token and the PGP key
+        run: bash .github/scripts/check-release-secrets.sh

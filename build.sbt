@@ -27,6 +27,18 @@ inThisBuild(
     githubWorkflowPublishTargetBranches := Seq(RefPredicate.StartsWith(Ref.Tag("v"))),
     githubWorkflowBuild ++= Seq(WorkflowStep.Sbt(List("versionPolicyCheck", "test"))),
     githubWorkflowPublish := Seq(WorkflowStep.Sbt(List("ci-release"))),
+    // Checks the Sonatype token and the PGP key. Other jobs start after it: a release with secrets that
+    // do not work fails right away. In builds that are not releases it only reports the outcome.
+    githubWorkflowAddedJobs += WorkflowJob(
+      id = "check-release-secrets",
+      name = "Check Release Secrets",
+      steps = List(
+        WorkflowStep.Checkout,
+        WorkflowStep.Run(List("bash .github/scripts/check-release-secrets.sh"), name = Some("Check the Sonatype token and the PGP key"))
+      ),
+      scalas = List(ScalaVersions.v3)
+    ),
+    githubWorkflowGeneratedCI ~= (_.map(job => if (job.id == "build") job.copy(needs = "check-release-secrets" :: job.needs) else job)),
     githubWorkflowEnv ~= (_ ++ Map(
       "PGP_PASSPHRASE"    -> s"$${{ secrets.PGP_PASSPHRASE }}",
       "PGP_SECRET"        -> s"$${{ secrets.PGP_SECRET }}",
