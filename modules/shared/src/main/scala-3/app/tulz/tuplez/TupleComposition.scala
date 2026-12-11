@@ -14,7 +14,6 @@ trait Compose[-L, -R] {
   def compose(a: L, b: R): Composed
 }
 
-
 trait Decompose[L, R] {
   type Composed
   def decompose(c: Composed): (L, R)
@@ -32,7 +31,7 @@ object Composition {
     new Composition[A, B] {
       override type Composed = O
 
-      def compose(l: A, r: B): O = c.compose(l, r)
+      def compose(l: A, r: B): O  = c.compose(l, r)
       def decompose(c: O): (A, B) = d.decompose(c)
     }
 
@@ -139,13 +138,12 @@ trait Decompose_Pri0 {
 
 trait Decompose_Pri10 extends Decompose_Pri0 {
 
-
   given `T+Scalar`[T1 <: Tuple, T2](using NotGiven[T2 <:< Tuple]): Decompose.Aux[T1, T2, Tuple.Append[T1, T2]] = new Decompose[T1, T2] {
 
     override type Composed = Tuple.Append[T1, T2]
 
     def decompose(c: Tuple.Append[T1, T2]): (T1, T2) = {
-      val left = c.init.asInstanceOf[T1]
+      val left  = c.init.asInstanceOf[T1]
       val right = c.last.asInstanceOf[T2] // c.drop(size1).productElement(0).asInstanceOf[T2] // Get the single element
       (left, right)
     }
@@ -157,7 +155,7 @@ trait Decompose_Pri10 extends Decompose_Pri0 {
     override type Composed = T1 *: T2
 
     def decompose(c: T1 *: T2): (T1, T2) = {
-      val left = c.head
+      val left  = c.head
       val right = c.tail
       (left, right)
     }
@@ -169,7 +167,7 @@ trait Decompose_Pri10 extends Decompose_Pri0 {
     override type Composed = Tuple.Concat[T1, T2]
 
     def decompose(c: Tuple.Concat[T1, T2]): (T1, T2) = {
-      val size1 = valueOf[Tuple.Size[T1]]
+      val size1         = valueOf[Tuple.Size[T1]]
       val (left, right) = c.splitAt(size1)
       (left.asInstanceOf[T1], right.asInstanceOf[T2])
     }
