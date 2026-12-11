@@ -9,7 +9,7 @@ object SharedSourceDir extends AutoPlugin {
 
   object autoImport {
 
-    val sharedScalaSource = settingKey[File]("shared source dir").withRank(KeyRanks.Invisible)
+    val sharedScalaSource  = settingKey[File]("shared source dir").withRank(KeyRanks.Invisible)
     val sharedScala2Source = settingKey[File]("shared scala 2 source dir").withRank(KeyRanks.Invisible)
     val sharedScala3Source = settingKey[File]("shared scala 3 source dir").withRank(KeyRanks.Invisible)
 

@@ -1,6 +1,7 @@
 import sbt.librarymanagement.CrossVersion
 import com.typesafe.tools.mima.core.*
-import org.typelevel.scalacoptions.{ ScalacOption, ScalacOptions }
+import org.typelevel.scalacoptions.ScalacOption
+import org.typelevel.scalacoptions.ScalacOptions
 
 inThisBuild(
   List(
@@ -11,7 +12,7 @@ inThisBuild(
     scmInfo                  := Some(ScmInfo(url("https://github.com/tulz-app/tuplez"), "scm:git@github.com/tulz-app/tuplez.git")),
     (Test / publishArtifact) := false,
     scalaVersion             := ScalaVersions.v3,
-    crossScalaVersions := Seq(
+    crossScalaVersions       := Seq(
       ScalaVersions.v3,
       ScalaVersions.v213,
       ScalaVersions.v212
@@ -26,6 +27,18 @@ inThisBuild(
     githubWorkflowPublishTargetBranches := Seq(RefPredicate.StartsWith(Ref.Tag("v"))),
     githubWorkflowBuild ++= Seq(WorkflowStep.Sbt(List("versionPolicyCheck", "test"))),
     githubWorkflowPublish := Seq(WorkflowStep.Sbt(List("ci-release"))),
+    // Checks the Sonatype token and the PGP key. Other jobs start after it: a release with secrets that
+    // do not work fails right away. In builds that are not releases it only reports the outcome.
+    githubWorkflowAddedJobs += WorkflowJob(
+      id = "check-release-secrets",
+      name = "Check Release Secrets",
+      steps = List(
+        WorkflowStep.Checkout,
+        WorkflowStep.Run(List("bash .github/scripts/check-release-secrets.sh"), name = Some("Check the Sonatype token and the PGP key"))
+      ),
+      scalas = List(ScalaVersions.v3)
+    ),
+    githubWorkflowGeneratedCI ~= (_.map(job => if (job.id == "build") job.copy(needs = "check-release-secrets" :: job.needs) else job)),
     githubWorkflowEnv ~= (_ ++ Map(
       "PGP_PASSPHRASE"    -> s"$${{ secrets.PGP_PASSPHRASE }}",
       "PGP_SECRET"        -> s"$${{ secrets.PGP_SECRET }}",
@@ -43,7 +56,7 @@ lazy val `tuplez-shared` =
     .settings(commonSettings)
     .jsSettings(commonJsSettings)
     .settings(
-      name := "tuplez-shared",
+      name        := "tuplez-shared",
       description := "Scala tuple composition, shared module with Scala 3 implementation."
     )
 
@@ -67,7 +80,12 @@ lazy val `tuplez-full` =
       }.taskValue,
       Test / sourceGenerators += Def.task {
         Seq.concat(
-          new TupleCompositionTestGenerator((Test / sourceManaged).value, to = 22, testConcats = true, testPrepends = true, scala3 = CrossVersion.partialVersion(scalaVersion.value).exists(_._1 == 3)).generate()
+          new TupleCompositionTestGenerator((Test / sourceManaged).value,
+                                            to = 22,
+                                            testConcats = true,
+                                            testPrepends = true,
+                                            scala3 = CrossVersion.partialVersion(scalaVersion.value).exists(_._1 == 3)
+          ).generate()
         )
       }.taskValue,
       description := "Scala tuple composition."
@@ -94,7 +112,12 @@ lazy val `tuplez-full-light` =
       }.taskValue,
       Test / sourceGenerators += Def.task {
         Seq.concat(
-          new TupleCompositionTestGenerator((Test / sourceManaged).value, to = 10, testConcats = true, testPrepends = true, scala3 = CrossVersion.partialVersion(scalaVersion.value).exists(_._1 == 3)).generate()
+          new TupleCompositionTestGenerator((Test / sourceManaged).value,
+                                            to = 10,
+                                            testConcats = true,
+                                            testPrepends = true,
+                                            scala3 = CrossVersion.partialVersion(scalaVersion.value).exists(_._1 == 3)
+          ).generate()
         )
       }.taskValue,
       description := "Scala tuple composition."
@@ -121,7 +144,12 @@ lazy val `tuplez-basic` =
       }.taskValue,
       Test / sourceGenerators += Def.task {
         Seq.concat(
-          new TupleCompositionTestGenerator((Test / sourceManaged).value, to = 22, testConcats = false, testPrepends = false, scala3 = CrossVersion.partialVersion(scalaVersion.value).exists(_._1 == 3)).generate()
+          new TupleCompositionTestGenerator((Test / sourceManaged).value,
+                                            to = 22,
+                                            testConcats = false,
+                                            testPrepends = false,
+                                            scala3 = CrossVersion.partialVersion(scalaVersion.value).exists(_._1 == 3)
+          ).generate()
         )
       }.taskValue,
       description := "Scala tuple composition."
@@ -148,7 +176,12 @@ lazy val `tuplez-basic-light` =
       }.taskValue,
       Test / sourceGenerators += Def.task {
         Seq.concat(
-          new TupleCompositionTestGenerator((Test / sourceManaged).value, to = 10, testConcats = false, testPrepends = false, scala3 = CrossVersion.partialVersion(scalaVersion.value).exists(_._1 == 3)).generate()
+          new TupleCompositionTestGenerator((Test / sourceManaged).value,
+                                            to = 10,
+                                            testConcats = false,
+                                            testPrepends = false,
+                                            scala3 = CrossVersion.partialVersion(scalaVersion.value).exists(_._1 == 3)
+          ).generate()
         )
       }.taskValue,
       description := "Scala tuple composition."
@@ -190,7 +223,7 @@ lazy val commonSettings = Seq(
 
 lazy val commonJsSettings = Seq(
   scalacOptions ++= {
-    val sourcesGithubUrl = s"https://raw.githubusercontent.com/tulz-app/tuplez/${git.gitHeadCommit.value.get}/"
+    val sourcesGithubUrl  = s"https://raw.githubusercontent.com/tulz-app/tuplez/${git.gitHeadCommit.value.get}/"
     val sourcesOptionName = CrossVersion.partialVersion(scalaVersion.value) match {
       case Some((2, _)) => "-P:scalajs:mapSourceURI"
       case Some((3, _)) => "-scalajs-mapSourceURI"
