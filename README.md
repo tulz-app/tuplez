@@ -98,6 +98,24 @@ TupleComposition.decompose[Int, (Int, Int), (Int, Int, Int)]( (1, 2, 3) ) // (1,
 TupleComposition.decompose[(Int, Int), (Int, Int), (Int, Int, Int, Int)]( (1, 2, 3, 4) ) // ((1, 2), (3, 4))
 ```
 
+### Scala 3: decomposing into a tuple and a scalar
+
+In Scala 3, the instance for decomposing into a tuple and a scalar is not found when the composed type is fixed 
+(a `Decompose.Aux[(A, B), C, (A, B, C)]`), and this is what `TupleComposition.decompose` asks for:
+
+```scala
+TupleComposition.decompose[(Int, Int), Int, (Int, Int, Int)]( (1, 2, 3) ) // does not compile in Scala 3
+```
+
+The instance is found when the composed type is not fixed (a `Decompose[(A, B), C]` or a `Composition[(A, B), C]`):
+
+```scala
+val d = summon[Decompose[(Int, Int), Int]]
+d.decompose( (1, 2, 3) ) // ((1, 2), 3)
+```
+
+The other combinations (scalar + tuple, tuple + tuple, scalar + scalar) are not affected, and neither is Scala 2.
+
 ### Changes in 0.5.0
 
 `Composition` was split into `Compose` and `Decompose`: 
